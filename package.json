@@ -1,0 +1,17 @@
+{
+  "name": "broadcast-bot",
+  "version": "1.0.0",
+  "description": "Discord Broadcast Bot with Web Dashboard",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.18.0",
+    "express": "^4.21.0",
+    "ejs": "^3.1.10",
+    "express-session": "^1.18.1",
+    "dotenv": "^16.4.7"
+  }
+}

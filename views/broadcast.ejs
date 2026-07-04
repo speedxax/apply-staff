@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Broadcast Bot - Send Message</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <%- include('partials/sidebar') %>
+
+  <main class="main-content">
+    <header class="page-header">
+      <h1>Send Broadcast</h1>
+      <p>Send a direct message to server members</p>
+    </header>
+
+    <% if (error) { %>
+      <div class="alert alert-error"><%= error %></div>
+    <% } %>
+
+    <div id="resultArea"></div>
+
+    <div id="progressArea" style="display:none">
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><h2>Sending...</h2></div>
+        <div class="card-body">
+          <div class="progress-container">
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="progress-text" id="progressText">0 / 0</div>
+          </div>
+          <div class="progress-stats">
+            <span class="stat-success">Sent: <strong id="sentCount">0</strong></span>
+            <span class="stat-failed">Failed: <strong id="failedCount">0</strong></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="broadcastFormCard">
+      <div class="card-header"><h2>New Broadcast</h2></div>
+      <div class="card-body">
+        <form id="broadcastForm">
+          <div class="form-group">
+            <label>Target Audience</label>
+            <div class="radio-group">
+              <label class="radio-label">
+                <input type="radio" name="targetType" value="all" checked onchange="toggleTarget()">
+                <span>All Members (<%= members.length %>)</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="targetType" value="role" onchange="toggleTarget()">
+                <span>By Role</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="targetType" value="selected" onchange="toggleTarget()">
+                <span>Select Members</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group" id="roleSelect" style="display:none">
+            <label>Select Roles</label>
+            <div class="role-grid">
+              <% roles.forEach(r => { %>
+                <label class="checkbox-label">
+                  <input type="checkbox" name="roleIds" value="<%= r.id %>">
+                  <span class="role-badge" style="--role-color:<%= r.color %>"><%= r.name %> (<%= r.memberCount %>)</span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+
+          <div class="form-group" id="memberSelect" style="display:none">
+            <label>Select Members</label>
+            <div class="search-box">
+              <input type="text" id="memberSearch" placeholder="Search..." oninput="filterMembers()">
+            </div>
+            <div class="member-checkbox-grid" id="memberCheckboxes">
+              <% members.forEach(m => { %>
+                <label class="checkbox-label member-checkbox">
+                  <input type="checkbox" name="memberIds" value="<%= m.id %>">
+                  <img src="<%= m.avatar %>" alt="" class="mini-avatar">
+                  <span><%= m.displayName %></span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Message</label>
+            <div class="template-hint">
+              <code>{user}</code> = @user &middot; <code>{username}</code> = name
+            </div>
+            <textarea name="message" rows="6" placeholder="Hello {user}! ..." required></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="sendBtn">Send Broadcast</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <div id="confirmModal" class="modal-overlay" style="display:none">
+    <div class="modal">
+      <div class="modal-header"><h3>Confirm Broadcast</h3></div>
+      <div class="modal-body">
+        <p>Send to <strong id="confirmCount">0</strong> members</p>
+        <p style="color:var(--text2);font-size:13px;margin-top:8px">
+          Estimated time: <span id="confirmTime">0</span>s
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" id="confirmBtn">Send Now</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let sending = false;
+
+    function toggleTarget() {
+      const val = document.querySelector('input[name="targetType"]:checked').value;
+      document.getElementById('roleSelect').style.display = val === 'role' ? 'block' : 'none';
+      document.getElementById('memberSelect').style.display = val === 'selected' ? 'block' : 'none';
+    }
+
+    function filterMembers() {
+      const q = document.getElementById('memberSearch').value.toLowerCase();
+      document.querySelectorAll('.member-checkbox').forEach(el => {
+        el.style.display = el.textContent.toLowerCase().includes(q) ? '' : 'none';
+      });
+    }
+
+    function closeModal() {
+      document.getElementById('confirmModal').style.display = 'none';
+    }
+
+    function countTargets() {
+      const val = document.querySelector('input[name="targetType"]:checked').value;
+      if (val === 'all') return <%= members.length %>;
+      if (val === 'role') {
+        let count = 0;
+        document.querySelectorAll('input[name="roleIds"]:checked').forEach(cb => {
+          const m = cb.parentElement.querySelector('.role-badge').textContent.match(/\((\d+)\)/);
+          if (m) count += parseInt(m[1]);
+        });
+        return count;
+      }
+      return document.querySelectorAll('input[name="memberIds"]:checked').length;
+    }
+
+    function getFormData() {
+      const targetType = document.querySelector('input[name="targetType"]:checked').value;
+      const message = document.querySelector('textarea[name="message"]').value.trim();
+      const data = { targetType, message };
+      if (targetType === 'role') {
+        data.roleIds = Array.from(document.querySelectorAll('input[name="roleIds"]:checked')).map(cb => cb.value);
+      }
+      if (targetType === 'selected') {
+        data.memberIds = Array.from(document.querySelectorAll('input[name="memberIds"]:checked')).map(cb => cb.value);
+      }
+      return data;
+    }
+
+    function showResult(data) {
+      const html = data.success
+        ? '<div class="alert alert-success"><strong>Done!</strong> Sent: ' + data.result.success + ' | Failed: ' + data.result.failed +
+          (data.result.errors.length ? '<details style="margin-top:8px;font-size:13px"><summary>Errors (' + data.result.errors.length + ')</summary><ul style="padding-left:20px;margin-top:4px">' +
+            data.result.errors.map(e => '<li style="color:var(--danger)">' + e.id + ': ' + e.error + '</li>').join('') + '</ul></details>' : '') +
+          '</div>'
+        : '<div class="alert alert-error">' + (data.error || 'Request failed') + '</div>';
+      document.getElementById('resultArea').innerHTML = html;
+    }
+
+    document.getElementById('broadcastForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (sending) return;
+      const count = countTargets();
+      if (count === 0) {
+        document.getElementById('resultArea').innerHTML = '<div class="alert alert-error">No members selected!</div>';
+        return;
+      }
+      document.getElementById('confirmCount').textContent = count;
+      document.getElementById('confirmTime').textContent = Math.ceil(count * 0.8);
+      document.getElementById('confirmModal').style.display = 'flex';
+    });
+
+    document.getElementById('confirmBtn').addEventListener('click', async () => {
+      if (sending) return;
+      sending = true;
+      closeModal();
+
+      const data = getFormData();
+      if (!data.message) {
+        document.getElementById('resultArea').innerHTML = '<div class="alert alert-error">Message is empty!</div>';
+        sending = false;
+        return;
+      }
+
+      document.getElementById('sendBtn').disabled = true;
+      document.getElementById('sendBtn').textContent = 'Sending...';
+      document.getElementById('broadcastFormCard').style.opacity = '0.5';
+      document.getElementById('progressArea').style.display = 'block';
+      document.getElementById('resultArea').innerHTML = '';
+      document.getElementById('progressFill').style.width = '0%';
+      document.getElementById('progressText').textContent = '0 / ' + countTargets();
+
+      // Fake progress animation
+      const total = countTargets();
+      let pct = 0;
+      const interval = setInterval(() => {
+        pct = Math.min(95, pct + Math.random() * 10);
+        document.getElementById('progressFill').style.width = pct + '%';
+        document.getElementById('progressText').textContent = Math.floor(total * pct / 100) + ' / ' + total;
+      }, 600);
+
+      try {
+        const res = await fetch('/broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        const json = await res.json();
+        clearInterval(interval);
+        document.getElementById('progressFill').style.width = '100%';
+        document.getElementById('progressText').textContent = total + ' / ' + total;
+        if (json.success) {
+          document.getElementById('sentCount').textContent = json.result.success;
+          document.getElementById('failedCount').textContent = json.result.failed;
+        }
+        showResult(json);
+      } catch (err) {
+        clearInterval(interval);
+        document.getElementById('resultArea').innerHTML = '<div class="alert alert-error">Connection error: ' + err.message + '</div>';
+      }
+
+      document.getElementById('sendBtn').disabled = false;
+      document.getElementById('sendBtn').textContent = 'Send Broadcast';
+      document.getElementById('broadcastFormCard').style.opacity = '1';
+      setTimeout(() => {
+        document.getElementById('progressArea').style.display = 'none';
+        document.getElementById('progressFill').style.width = '0%';
+        sending = false;
+      }, 1000);
+    });
+  </script>
+</body>
+</html>

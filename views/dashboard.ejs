@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Broadcast Bot - Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <%- include('partials/sidebar') %>
+
+  <main class="main-content">
+    <header class="page-header">
+      <h1>Dashboard</h1>
+      <p><%= guild ? guild.name : 'Server' %> broadcast panel</p>
+    </header>
+
+    <% if (error) { %>
+      <div class="alert alert-error"><%= error %></div>
+    <% } %>
+
+    <% if (!status.connected) { %>
+      <div class="alert alert-error">
+        <strong>Bot Offline</strong><br>
+        The bot is not connected to Discord. Check your token in <code>.env</code> and restart.
+      </div>
+    <% } else { %>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon members">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-number"><%= members.length %></span>
+          <span class="stat-label">Humans</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon server">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><path d="M6 6h.01M6 18h.01"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-number"><%= guild ? guild.memberCount : 0 %></span>
+          <span class="stat-label">Total Members</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon roles">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-number"><%= roles.length %></span>
+          <span class="stat-label">Roles</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon online-chart">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-number"><%= status.uptime > 0 ? Math.floor(status.uptime / 60) + 'm' : '0m' %></span>
+          <span class="stat-label">Bot Uptime</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="content-grid">
+      <div class="card">
+        <div class="card-header"><h2>Server Info</h2></div>
+        <div class="card-body">
+          <div class="info-row"><span>Name</span><strong><%= guild ? guild.name : 'N/A' %></strong></div>
+          <div class="info-row"><span>ID</span><code><%= guild ? guild.id : 'N/A' %></code></div>
+          <div class="info-row"><span>Bot</span><strong><%= status.botUser ? status.botUser.tag : 'N/A' %></strong></div>
+          <div class="info-row"><span>Bot ID</span><code><%= status.botUser ? status.botUser.id : 'N/A' %></code></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2>Quick Actions</h2></div>
+        <div class="card-body actions">
+          <a href="/broadcast" class="btn btn-primary">Send Broadcast</a>
+          <a href="/members" class="btn btn-secondary">View Members</a>
+        </div>
+      </div>
+    </div>
+    <% } %>
+  </main>
+</body>
+</html>
